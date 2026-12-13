@@ -1,0 +1,40 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#E8F0FE", "primaryTextColor": "#172B4D", "primaryBorderColor": "#4285F4", "lineColor": "#5F6368", "secondaryColor": "#E6F4EA", "tertiaryColor": "#FFF4E5", "fontFamily": "Arial"}}}%%
+flowchart TB
+    U([Pengguna])
+    C["CLI Go<br/>chat input"]
+    G["Gemini API<br/>genai.Client + Chats"]
+    T["genai.GenerateContentConfig<br/>Tools: neonTools()"]
+    D{"Gemini perlu<br/>metadata Neon?"}
+    F["genai.FunctionCall<br/>list_tables atau<br/>get_table_schema"]
+    X["executeTool(call)<br/>Whitelist tool read-only"]
+    N[("Neon PostgreSQL")]
+    Q["Query information_schema<br/>SELECT metadata saja"]
+    R["genai.FunctionResponse<br/>hasil tool dikirim kembali"]
+    A[Jawaban akhir Gemini]
+    H[(Riwayat sesi<br/>chat_sessions + chat_messages)]
+
+    U --> C
+    C --> G
+    C --> T
+    T --> G
+    G --> D
+    D -- Tidak --> A
+    D -- Ya --> F
+    F --> X
+    X --> Q
+    Q --> N
+    N --> R
+    R --> G
+    A --> C
+    C --> H
+
+    classDef user fill:#FCE8E6,stroke:#D93025,stroke-width:2px,color:#202124;
+    classDef gemini fill:#E8F0FE,stroke:#4285F4,stroke-width:2px,color:#172B4D;
+    classDef tool fill:#FFF4E5,stroke:#FBBC04,stroke-width:2px,color:#5F370E;
+    classDef neon fill:#E6F4EA,stroke:#34A853,stroke-width:2px,color:#0D652D;
+    classDef storage fill:#F3E8FD,stroke:#9334E6,stroke-width:2px,color:#3C1361;
+    class U user;
+    class C,G,T,A gemini;
+    class D,F,X,R tool;
+    class N,Q neon;
+    class H storage;
