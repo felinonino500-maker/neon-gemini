@@ -12,6 +12,7 @@ Repository: <https://github.com/felinonino500-maker/neon-gemini>
 - Daftar tabel melalui `list_tables`.
 - Struktur kolom melalui `get_table_schema`.
 - Contoh isi tabel melalui `get_table_rows`.
+- Hubungan foreign key melalui `get_table_relationships`.
 - Text-to-SQL melalui perintah `/sql`.
 - Migrasi tabel otomatis saat aplikasi pertama kali dijalankan.
 - Query data dibatasi read-only dan maksimal 50 baris untuk tool isi tabel.
@@ -125,7 +126,7 @@ Riwayat percakapan disimpan di tabel `chat_messages` dan dipakai kembali selama 
 
 ## Function calling Gemini
 
-Gemini diberi tiga tool read-only:
+Gemini diberi empat tool read-only:
 
 ### `list_tables`
 
@@ -151,6 +152,15 @@ Mengambil contoh isi tabel. Jumlah baris default adalah 10 dan dibatasi maksimal
 
 ```text
 > Tampilkan 5 data dari tabel products.
+```
+
+### `get_table_relationships`
+
+Membaca foreign key dan mengklasifikasikan hubungan sebagai `many-to-one`, `one-to-many`, atau `one-to-one` jika foreign key memiliki constraint unik.
+
+```text
+> Bagaimana hubungan antara users dan posts?
+> Tampilkan hubungan one-to-one antara users dan profiles.
 ```
 
 Tool hanya membaca schema `public` dan tidak menjalankan operasi tulis.

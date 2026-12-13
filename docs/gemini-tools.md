@@ -58,8 +58,19 @@ Gemini tidak menjalankan fungsi Go secara langsung. Gemini hanya mengembalikan p
 | `list_tables` | Menampilkan daftar tabel pengguna pada database. | Read-only |
 | `get_table_schema` | Menampilkan kolom, tipe data, nullable, dan default sebuah tabel. | Read-only |
 | `get_table_rows` | Menampilkan contoh isi tabel dengan batas maksimal 50 baris. | Read-only |
+| `get_table_relationships` | Menampilkan foreign key dan klasifikasi `many-to-one`, `one-to-many`, atau `one-to-one`. | Read-only |
 
 Nama tool harus konsisten antara deklarasi, hasil `FunctionCall`, dan `switch` eksekusi di Go.
+
+Contoh pertanyaan relasi:
+
+```text
+> Tampilkan hubungan one-to-many antara users dan posts.
+> Apakah profiles dan users memiliki hubungan one-to-one?
+> Tabel apa yang menjadi parent dari order_items?
+```
+
+Tool membaca foreign key dari `information_schema`. Relasi dari tabel anak ke tabel induk disebut `many-to-one`. Arah sebaliknya disebut `one-to-many`. Jika kolom foreign key memiliki constraint `UNIQUE` atau menjadi primary key, tool mengklasifikasikannya sebagai `one-to-one`.
 
 ## Cara membuat deklarasi tool
 

@@ -403,6 +403,19 @@ func neonTools() []*genai.Tool {
 				"required": []string{"table_name"},
 			},
 		},
+		{
+			Name:        "get_table_relationships",
+			Description: "List foreign-key relationships between tables in the public schema and classify them as many-to-one, one-to-many, or one-to-one when the foreign key is unique. Read-only.",
+			ParametersJsonSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"table_name": map[string]any{
+						"type":        "string",
+						"description": "Optional table name to filter relationships involving that table.",
+					},
+				},
+			},
+		},
 	}}}
 }
 
@@ -439,6 +452,9 @@ func (a *app) executeTool(call *genai.FunctionCall) map[string]any {
 			limit = int(rawLimit)
 		}
 		return a.tableRows(strings.TrimSpace(tableName), limit)
+	case "get_table_relationships":
+		tableName, _ := call.Args["table_name"].(string)
+		return a.tableRelationships(strings.TrimSpace(tableName))
 	default:
 		return map[string]any{"error": "tool tidak diizinkan: " + call.Name}
 	}
@@ -547,6 +563,67 @@ func validTableName(name string) bool {
 		return false
 	}
 	return true
+}
+
+func (a *app) tableRelationships(tableName string) map[string]any {
+	rows, err := a.db.Query(a.ctx, `
+		SELECT DISTINCT
+			kcu.table_name AS child_table,
+			kcu.column_name AS child_column,
+			ccu.table_name AS parent_table,
+			ccu.column_name AS parent_column,
+			CASE WHEN EXISTS (
+				SELECT 1
+				FROM information_schema.table_constraints AS uc
+				JOIN information_schema.key_column_usage AS ukcu
+					ON uc.constraint_name = ukcu.constraint_name
+					AND uc.table_schema = ukcu.table_schema
+					AND uc.table_name = ukcu.table_name
+				WHERE uc.constraint_type IN ('UNIQUE', 'PRIMARY KEY')
+					AND uc.table_schema = 'public'
+					AND ukcu.table_name = kcu.table_name
+					AND ukcu.column_name = kcu.column_name
+			) THEN 'one-to-one' ELSE 'many-to-one' END AS child_to_parent
+		FROM information_schema.table_constraints AS tc
+		JOIN information_schema.key_column_usage AS kcu
+			ON tc.constraint_name = kcu.constraint_name
+			AND tc.table_schema = kcu.table_schema
+			AND tc.table_name = kcu.table_name
+		JOIN information_schema.constraint_column_usage AS ccu
+			ON ccu.constraint_name = tc.constraint_name
+			AND ccu.table_schema = tc.table_schema
+		WHERE tc.constraint_type = 'FOREIGN KEY'
+			AND tc.table_schema = 'public'
+			AND ($1 = '' OR kcu.table_name = $1 OR ccu.table_name = $1)
+		ORDER BY kcu.table_name, kcu.column_name`, tableName)
+	if err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	defer rows.Close()
+
+	var relationships []map[string]string
+	for rows.Next() {
+		var childTable, childColumn, parentTable, parentColumn, childToParent string
+		if err := rows.Scan(&childTable, &childColumn, &parentTable, &parentColumn, &childToParent); err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		parentToChild := "one-to-many"
+		if childToParent == "one-to-one" {
+			parentToChild = "one-to-one"
+		}
+		relationships = append(relationships, map[string]string{
+			"child_table":     "public." + childTable,
+			"child_column":    childColumn,
+			"parent_table":    "public." + parentTable,
+			"parent_column":   parentColumn,
+			"child_to_parent": childToParent,
+			"parent_to_child": parentToChild,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	return map[string]any{"relationships": relationships, "count": len(relationships)}
 }
 
 func roleForGemini(role string) string {
